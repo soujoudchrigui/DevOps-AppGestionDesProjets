@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: "AppGestionDesProjets"
+    orgId: 1
+    folder: "AppGestionDesProjets"
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

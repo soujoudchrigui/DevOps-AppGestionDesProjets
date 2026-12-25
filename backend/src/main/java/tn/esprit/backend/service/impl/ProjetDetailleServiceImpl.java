@@ -51,6 +51,9 @@ public class ProjetDetailleServiceImpl implements IProjetDetailleService {
     public ProjetDetaille assignProjetDetailleToProjet(Long projetDetailleId, Long projetId) {
         ProjetDetaille projetDetaille = projetDetailleRepository.findById(projetDetailleId).orElse(null);
         Projet projet = projetRepository.findById(projetId).orElse(null);
+        if (projetDetaille == null || projet == null) {
+            return null;
+        }
         projetDetaille.setProjet(projet);
         return projetDetailleRepository.save(projetDetaille);
     }

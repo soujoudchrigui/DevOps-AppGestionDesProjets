@@ -54,6 +54,9 @@ public class EquipeServiceImpl implements IEquipeService {
     public Equipe assignEquipeToEntreprise(Long equipeId, Long entrepriseId) {
         Equipe equipe = equipeRepository.findById(equipeId).orElse(null);
         Entreprise entreprise = entrepriseRepository.findById(entrepriseId).orElse(null);
+        if (equipe == null || entreprise == null) {
+            return null;
+        }
         equipe.setEntreprise(entreprise);
         return equipeRepository.save(equipe);
     }
@@ -62,6 +65,12 @@ public class EquipeServiceImpl implements IEquipeService {
     public Equipe assignEquipeToProjet(Long equipeId, Long projetId) {
         Equipe equipe = equipeRepository.findById(equipeId).orElse(null);
         Projet projet = projetRepository.findById(projetId).orElse(null);
+        if (equipe == null || projet == null) {
+            return null;
+        }
+        if (equipe.getProjets() == null) {
+            equipe.setProjets(new java.util.ArrayList<>());
+        }
         equipe.getProjets().add(projet);
         return equipeRepository.save(equipe);
     }

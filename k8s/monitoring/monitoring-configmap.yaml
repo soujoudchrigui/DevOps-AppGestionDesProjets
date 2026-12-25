@@ -1,0 +1,174 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: appgestion
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    scrape_configs:
+      - job_name: "prometheus"
+        static_configs:
+          - targets: ["localhost:9090"]
+
+      - job_name: "spring-boot-backend"
+        metrics_path: "/actuator/prometheus"
+        static_configs:
+          - targets: ["backend-service.appgestion.svc.cluster.local:8080"]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  namespace: appgestion
+data:
+  datasource.yml: |
+    apiVersion: 1
+
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://localhost:9090
+        isDefault: true
+        editable: true
+
+  dashboard.yml: |
+    apiVersion: 1
+
+    providers:
+      - name: "AppGestionDesProjets"
+        orgId: 1
+        folder: "AppGestionDesProjets"
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: appgestion
+data:
+  spring-boot-dashboard.json: |
+    {
+      "annotations": { "list": [] },
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 0,
+      "id": null,
+      "links": [],
+      "panels": [
+        {
+          "datasource": { "type": "prometheus", "uid": "" },
+          "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+          "id": 1,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          },
+          "targets": [{ "expr": "process_uptime_seconds{application=\"backend\"}", "legendFormat": "Uptime", "refId": "A" }],
+          "title": "Uptime Backend",
+          "type": "stat"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "" },
+          "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+          "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+          "id": 2,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          },
+          "targets": [{ "expr": "process_cpu_usage{application=\"backend\"}", "legendFormat": "CPU", "refId": "A" }],
+          "title": "Utilisation CPU JVM",
+          "type": "stat"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "" },
+          "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+          "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+          "id": 3,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          },
+          "targets": [{ "expr": "sum(jvm_memory_used_bytes{area=\"heap\",application=\"backend\"})", "legendFormat": "Heap Used", "refId": "A" }],
+          "title": "Memoire Heap Utilisee",
+          "type": "stat"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "" },
+          "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+          "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+          "id": 4,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          },
+          "targets": [{ "expr": "sum(http_server_requests_seconds_count{application=\"backend\"})", "legendFormat": "Total Requests", "refId": "A" }],
+          "title": "Requetes HTTP Totales",
+          "type": "stat"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "" },
+          "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+          "id": 5,
+          "targets": [{ "expr": "sum by (uri, status) (rate(http_server_requests_seconds_count{application=\"backend\"}[1m]))", "legendFormat": "{{uri}} [{{status}}]", "refId": "A" }],
+          "title": "Debit des Requetes HTTP par URI",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "" },
+          "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+          "id": 6,
+          "targets": [
+            { "expr": "sum(jvm_memory_used_bytes{area=\"heap\",application=\"backend\"})", "legendFormat": "Heap Utilise", "refId": "A" },
+            { "expr": "sum(jvm_memory_max_bytes{area=\"heap\",application=\"backend\"})", "legendFormat": "Heap Max", "refId": "B" }
+          ],
+          "title": "Memoire JVM (Heap)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "" },
+          "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+          "id": 7,
+          "targets": [
+            { "expr": "hikaricp_connections_active{application=\"backend\"}", "legendFormat": "Connexions Actives", "refId": "A" },
+            { "expr": "hikaricp_connections_idle{application=\"backend\"}", "legendFormat": "Connexions Inactives", "refId": "B" }
+          ],
+          "title": "Pool de Connexions MySQL (HikariCP)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "" },
+          "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+          "id": 8,
+          "targets": [{ "expr": "sum(rate(http_server_requests_seconds_sum{application=\"backend\"}[1m])) / sum(rate(http_server_requests_seconds_count{application=\"backend\"}[1m]))", "legendFormat": "Latence Moyenne", "refId": "A" }],
+          "title": "Latence Moyenne des Requetes HTTP",
+          "type": "timeseries"
+        }
+      ],
+      "refresh": "10s",
+      "schemaVersion": 39,
+      "tags": ["spring-boot", "prometheus", "devops"],
+      "templating": { "list": [] },
+      "time": { "from": "now-15m", "to": "now" },
+      "title": "AppGestionDesProjets - Spring Boot Monitoring",
+      "uid": "appgestion-spring-monitoring",
+      "version": 1
+    }
