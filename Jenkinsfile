@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     parameters {
-        string(name: 'DOCKERHUB_USER', defaultValue: 'votre-compte-dockerhub', description: 'Nom d utilisateur Docker Hub (ou prefixe nomprenom_classe)')
+        string(name: 'DOCKERHUB_USER', defaultValue: 'soujouchrigui', description: 'Nom d utilisateur Docker Hub (ou prefixe nomprenom_classe)')
         string(name: 'BACKEND_IMAGE', defaultValue: 'appgestion-backend', description: 'Nom de l image Docker backend (ex: nomprenom_classe_appgestion-backend)')
         string(name: 'FRONTEND_IMAGE', defaultValue: 'appgestion-frontend', description: 'Nom de l image Docker frontend (ex: nomprenom_classe_appgestion-frontend)')
         string(name: 'SONAR_SERVER', defaultValue: 'SonarQube', description: 'Nom du serveur SonarQube configure dans Jenkins')
@@ -20,13 +20,16 @@ pipeline {
 
     options {
         timestamps()
+        disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
     stages {
         stage('Checkout GitHub') {
             steps {
-                checkout scm
+                retry(3) {
+                    checkout scm
+                }
             }
         }
 
@@ -48,7 +51,9 @@ pipeline {
         stage('Build & Test Frontend (Angular)') {
             steps {
                 dir('frontend') {
-                    sh 'npm ci'
+                    retry(3) {
+                        sh 'npm ci'
+                    }
                     sh 'npx ng test --watch=false'
                     sh 'npm run build'
                 }
@@ -90,8 +95,10 @@ pipeline {
 
         stage('Build Docker Images') {
             steps {
-                sh "docker build -t ${BACKEND_FULL_IMAGE}:${IMAGE_TAG} -t ${BACKEND_FULL_IMAGE}:latest ./backend"
-                sh "docker build -t ${FRONTEND_FULL_IMAGE}:${IMAGE_TAG} -t ${FRONTEND_FULL_IMAGE}:latest ./frontend"
+                retry(3) {
+                    sh "docker build -t ${BACKEND_FULL_IMAGE}:${IMAGE_TAG} -t ${BACKEND_FULL_IMAGE}:latest ./backend"
+                    sh "docker build -t ${FRONTEND_FULL_IMAGE}:${IMAGE_TAG} -t ${FRONTEND_FULL_IMAGE}:latest ./frontend"
+                }
             }
         }
 
@@ -101,13 +108,16 @@ pipeline {
             }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
-                    sh '''
-                      echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
-                      docker push ${BACKEND_FULL_IMAGE}:${IMAGE_TAG}
-                      docker push ${BACKEND_FULL_IMAGE}:latest
-                      docker push ${FRONTEND_FULL_IMAGE}:${IMAGE_TAG}
-                      docker push ${FRONTEND_FULL_IMAGE}:latest
-                    '''
+                    retry(10) {
+                        sh '''
+                          sleep 15
+                          echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                          docker push ${BACKEND_FULL_IMAGE}:${IMAGE_TAG}
+                          docker push ${BACKEND_FULL_IMAGE}:latest
+                          docker push ${FRONTEND_FULL_IMAGE}:${IMAGE_TAG}
+                          docker push ${FRONTEND_FULL_IMAGE}:latest
+                        '''
+                    }
                 }
             }
         }
@@ -129,10 +139,10 @@ pipeline {
                     kubectl -n appgestion set image deployment/frontend-deployment frontend=${FRONTEND_FULL_IMAGE}:${IMAGE_TAG}
                   fi
 
-                  kubectl -n appgestion rollout status deployment/mysql-deployment --timeout=180s
-                  kubectl -n appgestion rollout status deployment/backend-deployment --timeout=180s
-                  kubectl -n appgestion rollout status deployment/frontend-deployment --timeout=180s
-                  kubectl -n appgestion rollout status deployment/monitoring-deployment --timeout=180s
+                  kubectl -n appgestion rollout status deployment/mysql-deployment --timeout=900s
+                  kubectl -n appgestion rollout status deployment/backend-deployment --timeout=900s
+                  kubectl -n appgestion rollout status deployment/frontend-deployment --timeout=900s
+                  kubectl -n appgestion rollout status deployment/monitoring-deployment --timeout=900s
                 '''
             }
         }
@@ -144,20 +154,9 @@ pipeline {
         }
         success {
             echo "Pipeline DevOps-AppGestionDesProjets termine avec succes (build #${BUILD_NUMBER})."
-            // Optionnel (amelioration PDF) : decommenter apres configuration SMTP dans Jenkins
-            // emailext(
-            //   subject: "[Jenkins][SUCCES] ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-            //   body: "Build et deploiement reussis : ${env.BUILD_URL}",
-            //   to: "etudiant@esprit.tn"
-            // )
         }
         failure {
             echo "Echec du pipeline DevOps-AppGestionDesProjets (build #${BUILD_NUMBER})."
-            // emailext(
-            //   subject: "[Jenkins][ECHEC] ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-            //   body: "Consultez les logs : ${env.BUILD_URL}",
-            //   to: "etudiant@esprit.tn"
-            // )
         }
     }
 }
